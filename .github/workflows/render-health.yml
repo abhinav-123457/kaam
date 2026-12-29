@@ -1,0 +1,30 @@
+name: Voice Vault health check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+
+permissions: {}
+
+jobs:
+  health:
+    if: github.repository == 'abhinav-123457/kaam' && vars.RENDER_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      RENDER_URL: ${{ vars.RENDER_URL }}
+    steps:
+      - name: Check the deployed FastAPI service
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${RENDER_URL%/}"
+          if [[ ! "$base" =~ ^https://[a-z0-9-]+\.onrender\.com$ ]]; then
+            echo "::error::Set RENDER_URL to your HTTPS onrender.com base URL without /health."
+            exit 1
+          fi
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 100 \
+            --max-filesize 16384 "$base/health" |
+            python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("ok") is True else 1)'
+          echo "Voice Vault health check passed."
